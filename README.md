@@ -226,8 +226,7 @@ builds a `PrismaPg` adapter:
 
 - `DATABASE_URL` must be non-empty after trimming, parse as a URL, use the
   `postgresql:` or `postgres:` scheme and include a host (or a `host` query
-  parameter), and any `sslrootcert`, `sslcert` or `sslkey` must point to a
-  readable file. Otherwise a `DatabaseConfigurationError` is thrown whose
+  parameter), including the last value of a repeated host parameter. Otherwise a `DatabaseConfigurationError` is thrown whose
   message never contains the URL or the path. pg itself would silently fall
   back to `localhost:5432` for an empty URL, and would parse a value such as
   `not-a-url` relative to a dummy URL and connect to an unintended host.
@@ -237,8 +236,7 @@ builds a `PrismaPg` adapter:
 - Validation happens on resolve, not on import, registration or
   `EnvironmentService` construction, so unit tests and builds do not need
   `DATABASE_URL`.
-- Creating the Client opens no connection; the pool connects on the first
-  query.
+- At `connect()`, the service checks that any `sslrootcert`, `sslcert` or `sslkey` refers to a readable file before attempting the readiness query. Creating the Client opens no connection and reads no certificate files.
 
 | Setting | Prisma 6 | Prisma 7 + `PrismaPg` (this template) |
 | --- | --- | --- |
@@ -267,11 +265,17 @@ Client's model API target the same PostgreSQL schema. Raw SQL (`$queryRaw`,
 `search_path`, so unqualified table names resolve in `public` (or the role's
 default). When `?schema=` is set, `PrismaService` logs a warning unless the
 URL's `options` parameter sets a search path that starts with that schema.
-Either schema-qualify raw SQL
-or, when connecting directly to PostgreSQL, add
-`options=-c%20search_path%3D<schema>` to `DATABASE_URL`. The template does not
-add that startup parameter itself because connection poolers such as PgBouncer
-reject unknown startup parameters by default.
+When migrating SQL that used Prisma 6's URL schema, qualify the table explicitly.
+For a database URL with `?schema=tenant`, rewrite the query as follows.
+
+```sql
+-- Prisma 6
+SELECT * FROM "Log";
+-- Prisma 7
+SELECT * FROM tenant."Log";
+```
+
+The template leaves the PostgreSQL search path and startup options under the connection owner's control.
 
 `sslmode` is applied by pg: `sslmode=require` against a server without TLS
 fails with `TlsConnectionError`. pg currently treats `prefer`, `require` and
@@ -371,8 +375,7 @@ With Prisma 7.10.1 and `PrismaPg`:
 - Review TLS settings: add `sslmode` where Prisma 6's default `prefer` was
   relied on, replace Prisma 6 `sslcert=<CA>` with `sslrootcert=<CA>`, and use
   paths relative to the working directory.
-- With `?schema=`, schema-qualify raw SQL or set `search_path` through the
-  URL's `options` parameter; Prisma 7 applies `schema` to model queries only.
+- With `?schema=`, qualify tables in raw SQL (for example, `tenant."Log"`); Prisma 7 applies `schema` to model queries only.
 - `package.json#prisma` was removed; the seed command lives in
   `prisma.config.ts`. `build` now generates before compiling, `start`
   generates first, and `prisma:seed` was added.
