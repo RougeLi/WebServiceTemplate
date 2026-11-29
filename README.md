@@ -440,6 +440,7 @@ With Prisma 7.10.1 and `PrismaPg`:
 | `DATABASE_URL` | Supply a PostgreSQL URL for database operations | Local development database |
 | `DATABASE_POOL_MAX` | `10` connections | Optional override |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | `10000` ms | Optional override |
+| `PRISMA_QUERY_MAX_STR_LEN` | Unset; the query log formatter truncates parameters at `1000` characters | Optional override |
 
 See [.env.example](.env.example) for the local settings. When adding an application setting, update its schema, typed transform and relevant example together.
 

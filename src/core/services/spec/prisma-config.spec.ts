@@ -172,6 +172,29 @@ describe('PrismaConfig', () => {
         expect(options).toEqual(expectedOptions);
       });
     });
+
+    describe('with PRISMA_QUERY_MAX_STR_LEN parsed by EnvironmentService', () => {
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('should receive the value as a number and pass it on as maxStrLen', () => {
+        jest.replaceProperty(process, 'env', {
+          PRISMA_QUERY_MAX_STR_LEN: '500',
+        });
+        const getFormatQueryEventOptionsSpy = jest.spyOn(
+          PrismaConfig.prototype,
+          'getFormatQueryEventOptions',
+        );
+
+        const config = new PrismaConfig(new EnvironmentService());
+
+        expect(getFormatQueryEventOptionsSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ prismaQueryMaxStrLen: 500 }),
+        );
+        expect(config.formatQueryEventOptions.maxStrLen).toBe(500);
+      });
+    });
   });
 
   describe('database pool settings', () => {
