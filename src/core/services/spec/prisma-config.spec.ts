@@ -174,19 +174,14 @@ describe('PrismaConfig', () => {
     });
 
     describe('with PRISMA_QUERY_MAX_STR_LEN parsed by EnvironmentService', () => {
-      const originalMaxStrLen = process.env.PRISMA_QUERY_MAX_STR_LEN;
-
       afterEach(() => {
         jest.restoreAllMocks();
-        if (originalMaxStrLen === undefined) {
-          delete process.env.PRISMA_QUERY_MAX_STR_LEN;
-        } else {
-          process.env.PRISMA_QUERY_MAX_STR_LEN = originalMaxStrLen;
-        }
       });
 
       it('should receive the value as a number and pass it on as maxStrLen', () => {
-        process.env.PRISMA_QUERY_MAX_STR_LEN = '500';
+        jest.replaceProperty(process, 'env', {
+          PRISMA_QUERY_MAX_STR_LEN: '500',
+        });
         const getFormatQueryEventOptionsSpy = jest.spyOn(
           PrismaConfig.prototype,
           'getFormatQueryEventOptions',

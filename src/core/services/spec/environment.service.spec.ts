@@ -62,7 +62,9 @@ describe('EnvironmentService', () => {
 
     it('should fail to construct when the value is not a positive integer', () => {
       process.env.PRISMA_QUERY_MAX_STR_LEN = 'abc';
-      expect(() => new EnvironmentService()).toThrow();
+      expect(() => new EnvironmentService()).toThrow(
+        /PRISMA_QUERY_MAX_STR_LEN/,
+      );
     });
   });
 });

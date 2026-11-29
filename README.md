@@ -375,8 +375,7 @@ Logging options are unchanged: query events in development or with
 `FORCE_PRISMA_QUERY_LOG=true` (`debug` normally, `info` when forced), `info` /
 `warn` / `error` events routed to the matching logger level, parameter
 formatting with `PRISMA_QUERY_ENABLE_JSON_PARSE`, `PRISMA_QUERY_DELIMITER` and
-truncation at `PRISMA_QUERY_MAX_STR_LEN` characters (default `1000`), and
-`errorFormat` (`pretty` in development, `minimal` elsewhere).
+truncation, and `errorFormat` (`pretty` in development, `minimal` elsewhere).
 With Prisma 7.10.1 and `PrismaPg`:
 
 - `query` events keep `timestamp`, `query`, `params` (JSON string), `duration`

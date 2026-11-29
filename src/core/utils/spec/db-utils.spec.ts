@@ -84,7 +84,9 @@ describe('DbUtils', () => {
             config.formatQueryEventOptions,
             prismaMock,
           );
-          const [[, onQuery]] = prismaMock.$on.mock.calls;
+          const onQuery = (prismaMock.$on as jest.Mock).mock.calls.find(
+            ([level]) => level === 'query',
+          )?.[1];
           onQuery({
             timestamp: new Date(),
             query: 'SELECT $1',
