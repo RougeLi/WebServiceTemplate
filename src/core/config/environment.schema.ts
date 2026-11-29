@@ -10,6 +10,9 @@ const booleanOptionalDefaultFalse = z.optional(
     .pipe(z.boolean()),
 );
 
+// Largest delay Node.js timers accept; larger values fire after 1 ms.
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 const positiveIntegerStringOptional = (max: number) =>
   z.optional(
     z
@@ -35,6 +38,10 @@ export const EnvironmentSchema = z.object({
   ),
   PRISMA_QUERY_ENABLE_JSON_PARSE: booleanOptionalDefaultFalse,
   PRISMA_QUERY_DELIMITER: z.optional(z.string()),
+  DATABASE_URL: z.string().optional(),
+  DATABASE_POOL_MAX: positiveIntegerStringOptional(Number.MAX_SAFE_INTEGER),
+  DATABASE_CONNECTION_TIMEOUT_MS:
+    positiveIntegerStringOptional(MAX_TIMER_DELAY_MS),
 });
 
 export const transformEnvironment = (
@@ -49,4 +56,8 @@ export const transformEnvironment = (
   prismaQueryMaxStrLen: toOptionalInteger(environment.PRISMA_QUERY_MAX_STR_LEN),
   prismaQueryEnableJsonParse: environment.PRISMA_QUERY_ENABLE_JSON_PARSE,
   prismaQueryDelimiter: environment.PRISMA_QUERY_DELIMITER,
+  databasePoolMax: toOptionalInteger(environment.DATABASE_POOL_MAX),
+  databaseConnectionTimeoutMs: toOptionalInteger(
+    environment.DATABASE_CONNECTION_TIMEOUT_MS,
+  ),
 });
