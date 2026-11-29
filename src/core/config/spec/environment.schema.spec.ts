@@ -64,6 +64,8 @@ describe('EnvironmentSchema PRISMA_QUERY_MAX_STR_LEN', () => {
     ' 5',
     '010',
     '1e3',
+    '0x10',
+    '+1',
     '9007199254740992',
   ])('should reject PRISMA_QUERY_MAX_STR_LEN=%p', (value) => {
     expect(() => parse({ PRISMA_QUERY_MAX_STR_LEN: value })).toThrow();
