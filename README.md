@@ -109,6 +109,8 @@ Run scripts from the repository root. Their definitions are in [package.json](pa
 | `pnpm run prisma:migrate` | Create and apply a development migration against the configured database. |
 | `pnpm run prisma:reset` | Reset a disposable development database and reapply its migrations. This discards its data. |
 
+To rebuild from scratch, delete the whole `build/` directory. It also holds the TypeScript incremental state (`tsconfig.tsbuildinfo`), so removing only some compiled files does not make the next build emit them again.
+
 ## 🗄 Database (Prisma 7)
 
 ### Versions and upgrades
