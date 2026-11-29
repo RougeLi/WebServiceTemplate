@@ -42,7 +42,7 @@ Run the following commands from the repository root. Use the Node.js major in [.
    pnpm start
    ```
 
-   `pnpm start` runs the build once. It generates Prisma Client, compiles TypeScript, then starts the TypeScript and nodemon watchers. A failed generation or compilation exits before either watcher starts. Save a TypeScript source file to rebuild and restart the server.
+   `pnpm start` runs the build once. It generates Prisma Client, compiles TypeScript, then starts the TypeScript and nodemon watchers. A failed generation or compilation exits before either watcher starts. Save a TypeScript source file to rebuild and restart the server. Starting does not apply migrations or seed data; see [Explicit operation order](#explicit-operation-order).
 
 4. With the example settings, open `http://localhost:3000/` for the welcome page and `http://localhost:3000/docs` for Swagger UI. The UI is enabled in non-production environments.
 
@@ -209,8 +209,9 @@ compiled with the rest of `src/` by `pnpm run build`.
 `src/...` import fails there unless `NODE_PATH=.` is set.
 
 Regenerate after every schema change (`pnpm run prisma:generate`). `pnpm start`
-runs `prisma:generate` before starting the TypeScript and nodemon watchers, but
-the watchers do not regenerate the Client when `prisma/schema.prisma` changes.
+runs the build once, so the Client is generated before TypeScript compiles and
+the watchers start, but the watchers do not regenerate the Client when
+`prisma/schema.prisma` changes.
 
 The compiled build runs with production dependencies only
 (`pnpm install --prod --frozen-lockfile` plus `build/`): the Prisma CLI,
@@ -407,8 +408,8 @@ With Prisma 7.10.1 and `PrismaPg`:
   paths relative to the working directory.
 - With `?schema=`, qualify tables in raw SQL (for example, `tenant."Log"`); Prisma 7 applies `schema` to model queries only.
 - `package.json#prisma` was removed; the seed command lives in
-  `prisma.config.ts`. `build` now generates before compiling, `start`
-  generates first, and `prisma:seed` was added.
+  `prisma.config.ts`. `build` now generates before compiling, `start` runs
+  that build once before starting the watchers, and `prisma:seed` was added.
 - Startup now stops on database errors that cannot be fixed by retrying:
   bad credentials, a missing or invalid `DATABASE_URL`, a missing database,
   denied access or a TLS / certificate problem make `Application.initialize()`
