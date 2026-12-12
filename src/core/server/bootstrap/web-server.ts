@@ -87,6 +87,8 @@ async function initializeWebServer(
   const webServer = Fastify({
     logger: LoggerConfig[config.appEnv],
     genReqId: generateRequestId,
+    // Let overlong parameters reach the normal 404 handler and Helmet hooks.
+    routerOptions: { onMaxParamLength: undefined },
   });
 
   // Set TypeBox as the type provider

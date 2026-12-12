@@ -351,9 +351,12 @@ Known limitations (general application lifecycle work is tracked in [#32](https:
 
 - An application without `WebServerModule` has no trigger that disposes the
   container, so the Prisma pool is not released by `app.stop()`.
-- A query after `$disconnect()` silently creates a new pool, and resolving
-  `ContainerTokens.PRISMA` after the container was disposed creates a new
-  Client.
+- A query on a retained Prisma Client after `$disconnect()` can create a new pool.
+- Awilix 14 throws `AwilixResolutionError` when resolving a service from
+  a disposed container. Awilix 12 could create another instance. Finish
+  request-scoped work before sending the response. If shutdown code needs
+  a singleton such as `ContainerTokens.PRISMA`, resolve it and finish that
+  work before calling `app.stop()`.
 - One process runs one active application; restarting an application in the
   same process is not supported.
 
@@ -515,7 +518,7 @@ export class InMemoryEntryReader implements EntryReader {
 
 ```typescript
 // src/modules/catalog/dto/entry-params.dto.ts
-import { type Static, Type } from '@sinclair/typebox';
+import { type Static, Type } from 'typebox';
 
 export const entryParamsSchema = Type.Object({ id: Type.String() });
 export type EntryParams = Static<typeof entryParamsSchema>;
@@ -633,6 +636,64 @@ The returned collection and its registration tuples are readonly in TypeScript.
 A failed collection propagates the original error and discards partial dependency registrations. A retry rebuilds the entire declaration. Runtime freezing and deep cloning of resolvers are outside this contract.
 
 Route tokens remain in the existing process-wide `Set`. Rebuilding may register the same route token again, and the set deduplicates it. A failed collection leaves any already registered route tokens in the set. Repeated `setupApp()` calls create fresh containers, but the process-wide route registry is shared. The [module tests](src/core/utils/spec/base.module.spec.ts) and [application wiring tests](src/core/app/spec/setup-app.spec.ts) cover these behaviors.
+
+### Migrating an existing service
+
+#### Resolving dynamically registered services
+
+Keep using constructor injection in business modules. At the application
+boundary, Awilix 14's default container cannot infer a service from a
+runtime token. For example, the [route registry](src/core/server/handlers/route.handler.ts)
+resolves routes using the `IRoute` contract from `src/core/types`.
+
+| Awilix 12 | Awilix 14 |
+| --- | --- |
+| `container.cradle.catalogRoute` or `container.resolve('catalogRoute')` | `container.resolve<IRoute>('catalogRoute')` |
+
+TypeScript checks calls such as `route.registerRoutes(server)`. The caller
+still needs to match the token with the registered service. See also
+[when to finish work that uses the container](#startup-and-shutdown).
+
+#### TypeBox schemas
+
+For schemas consumed by the 6.x Fastify TypeBox provider, change the import
+from `@sinclair/typebox` to `typebox`. The explicit route generic and the
+`RouteRequest` and `TypedResponse` helper arguments keep their existing forms.
+Pass the schema type, for example `TypedResponse<typeof responseSchema>`.
+With TypeBox 1, passing a value type such as `TypedResponse<number>` can
+produce `unknown` instead of a compiler error.
+
+Some TypeBox 0.34 builders also changed.
+
+| DTO declaration | TypeBox 0.34 | TypeBox 1.x |
+| --- | --- | --- |
+| Readonly optional field | `Type.ReadonlyOptional(Type.String())` | `Type.Readonly(Type.Optional(Type.String()))` |
+| Reference to a registered schema with `$id: 'Entry'` | `Type.Ref(entrySchema)` | `Type.Ref('Entry')` |
+
+For numeric enums in query strings or path parameters, `Type.Enum(State)`
+no longer tells Ajv to coerce a string such as `"1"` to a number. For
+`enum State { Draft, Published }`, use
+`Type.Union([Type.Literal(State.Draft), Type.Literal(State.Published)])`
+to keep numeric coercion and reject values outside the enum.
+
+If a handler infers its input from a standalone reference, the ID string alone
+does not identify a TypeScript type. Keep the referenced schema as the type
+source with `Type.Unsafe<Static<typeof entrySchema>>(Type.Ref('Entry'))`.
+Register the schema under that same ID for Fastify's runtime validation.
+
+#### HTTP clients
+
+Clients calling a service upgraded from Fastify 5.3 to 5.12 should check two cases.
+
+- For malformed JSON, check HTTP 400 and the string `message` field.
+  Fastify 5.12 uses a fixed message. Avoid matching the parser's exact wording.
+- Omit `Content-Type` when sending an empty `OPTIONS` request. With
+  `Content-Type: application/json` and no body, `Content-Length` or
+  `Transfer-Encoding`, Fastify 5.12 returns 400 before route handling.
+  An unregistered `OPTIONS /` previously returned 404 in this case.
+  If a module registers an `OPTIONS` route, `text/plain` gives the handler
+  an empty string as the body. An unsupported type such as `application/xml`
+  triggers a parser error that Core maps to HTTP 500 before the handler runs.
 
 ## 📦 Deployment
 

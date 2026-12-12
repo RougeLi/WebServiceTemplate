@@ -1,9 +1,11 @@
+import { AwilixResolutionError } from 'awilix';
 import net from 'net';
 import {
   ContainerTokens,
   Environment,
   InjectionResolverMode,
 } from 'src/core/constants';
+import { diContainer } from 'src/core/di';
 import { WebServerModule } from 'src/core/server';
 import { clearRouteTokens } from 'src/core/server/handlers/route.handler';
 import { LoggerService } from 'src/core/services';
@@ -178,9 +180,41 @@ describe('Application lifecycle with a required, disposable global service', () 
     expect(database.disposed).toBe(0);
 
     await app.stop();
+    expect(database.disposed).toBe(1);
+    await app.stop();
 
     expect(database.disposed).toBe(1);
+    expect(() => diContainer.resolve(ContainerTokens.PRISMA)).toThrow(
+      AwilixResolutionError,
+    );
     expect(FakeDatabase.instances).toHaveLength(1);
+  });
+
+  it('logs a failed module stop and continues cleanup in reverse order', async () => {
+    const app = await createApp(globalConfig(0, { required: true }));
+    const failure = new Error('worker stop failed');
+    const stop = jest.fn().mockRejectedValueOnce(failure);
+    app.registerStartupModule({
+      name: 'worker',
+      initialize: async () => {},
+      start: async () => {},
+      stop,
+    });
+    await app.initialize();
+    await app.start();
+    const dispose = jest.spyOn(FakeDatabase.instances[0], 'dispose');
+
+    await expect(app.stop()).resolves.toBeUndefined();
+
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('worker'),
+      failure,
+    );
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(stop.mock.invocationCallOrder[0]).toBeLessThan(
+      dispose.mock.invocationCallOrder[0],
+    );
   });
 
   it('rejects initialize() with the original error of a required hook, after the other hooks settle', async () => {

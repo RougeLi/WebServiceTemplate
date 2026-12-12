@@ -42,7 +42,10 @@ const config = {
   roots: ['<rootDir>/src'],
   testMatch: ['**/*.spec.ts'],
   testEnvironment: 'node',
+  transformIgnorePatterns: ['/node_modules/(?!\\.pnpm/|typebox/)'],
   transform: {
+    '/node_modules/typebox/.+\\.mjs$':
+      '<rootDir>/test-utils/jest/typebox-transform.cjs',
     '^.+\\.(ts|tsx)$': [
       'ts-jest',
       {
