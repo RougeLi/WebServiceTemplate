@@ -1,3 +1,4 @@
+import { asClass } from 'awilix';
 import {
   ContainerTokens,
   Environment,
@@ -78,6 +79,23 @@ class TestEnvironmentService {
   }
 }
 
+const serverConfig: GlobalContainerConfigEntries = [
+  {
+    containerTokens: ContainerTokens.ENVIRONMENT,
+    globalContainerConfig: {
+      service: TestEnvironmentService,
+      mode: InjectionResolverMode.SINGLETON,
+    },
+  },
+  {
+    containerTokens: ContainerTokens.LOGGER,
+    globalContainerConfig: {
+      service: LoggerService,
+      mode: InjectionResolverMode.SINGLETON,
+    },
+  },
+];
+
 describe('setupApp with reused module instances', () => {
   const containers: AppContainer[] = [];
   const webServers: WebServer[] = [];
@@ -114,6 +132,13 @@ describe('setupApp with reused module instances', () => {
     app.registerStartupModule(startup);
     await app.initialize();
     return startup.initialize.mock.calls[0][0];
+  }
+
+  async function createTestServer(container: AppContainer): Promise<WebServer> {
+    const server = await createWebServer(container, config);
+    webServers.push(server);
+    server.log.level = 'silent';
+    return server;
   }
 
   it('rebuilds each module once per app and uses separate singleton caches', async () => {
@@ -156,35 +181,51 @@ describe('setupApp with reused module instances', () => {
     }
   });
 
+  it('keeps the 404 response and Helmet headers for overlong route parameters', async () => {
+    const container = await initializeApp([], serverConfig);
+    const server = await createTestServer(container);
+    server.get('/items/:id', () => 'ok');
+    const path = '/items/' + 'a'.repeat(100);
+
+    expect((await server.inject(path)).statusCode).toBe(200);
+    const response = await server.inject(path + 'a');
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ statusCode: 404 });
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it('disposes each scoped resource once when its response finishes', async () => {
+    const container = await initializeApp([], serverConfig);
+    const dispose = jest.fn();
+    container.register(
+      'resource',
+      asClass(TestService).scoped().disposer(dispose),
+    );
+    const server = await createTestServer(container);
+    server.get('/scope', (request) =>
+      request.diScope.resolve<TestService>('resource'),
+    );
+
+    for (let count = 1; count <= 2; count++) {
+      const response = await server.inject('/scope');
+      expect(response.statusCode).toBe(200);
+      expect(dispose).toHaveBeenCalledTimes(count);
+    }
+    expect(dispose.mock.calls[0][0]).not.toBe(dispose.mock.calls[1][0]);
+  });
+
   it('uses each app container for Fastify route and request-scope resolution', async () => {
     const modules = [new ServiceModule(), new RouteModule()];
-    const globalConfig: GlobalContainerConfigEntries = [
-      {
-        containerTokens: ContainerTokens.ENVIRONMENT,
-        globalContainerConfig: {
-          service: TestEnvironmentService,
-          mode: InjectionResolverMode.SINGLETON,
-        },
-      },
-      {
-        containerTokens: ContainerTokens.LOGGER,
-        globalContainerConfig: {
-          service: LoggerService,
-          mode: InjectionResolverMode.SINGLETON,
-        },
-      },
-    ];
-    const firstContainer = await initializeApp(modules, globalConfig);
-    const secondContainer = await initializeApp(modules, globalConfig);
+    const firstContainer = await initializeApp(modules, serverConfig);
+    const secondContainer = await initializeApp(modules, serverConfig);
 
     for (const [index, container] of [
       firstContainer,
       secondContainer,
     ].entries()) {
       container.resolve<TestService>('service').label = `app-${index}`;
-      const webServer = await createWebServer(container, config);
-      webServers.push(webServer);
-      webServer.log.level = 'silent';
+      const webServer = await createTestServer(container);
       registerRoutes(container, webServer);
     }
 

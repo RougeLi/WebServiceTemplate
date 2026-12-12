@@ -1,5 +1,5 @@
-import { Type } from '@sinclair/typebox';
 import { StatusCodes } from 'http-status-codes';
+import { Type } from 'typebox';
 
 export const UnauthorizedResponse = Type.Object({
   message: Type.String({

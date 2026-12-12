@@ -1,8 +1,8 @@
 // noinspection JSUnusedGlobalSymbols
 
-import { Static, TSchema } from '@sinclair/typebox';
 import { FastifyRequest, FastifyReply, RouteGenericInterface } from 'fastify';
 import { FastifyBaseLogger } from 'fastify/types/logger';
+import type { Static, TSchema } from 'typebox';
 
 /** Extend @fastify/request-context module to add logger to request context */
 declare module '@fastify/request-context' {

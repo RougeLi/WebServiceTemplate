@@ -34,7 +34,11 @@ The [Prisma singleton registration](../di/global-di-configs.ts) marks its initia
 
 [Fastify's Awilix registration](../server/bootstrap/web-server.ts) disposes each request scope on response. The Prisma Client and pool remain available to the next request. On `app.stop()`, the HTTP module closes Fastify. Fastify disposes the root container and the Prisma singleton resolver's `onDispose` calls `disconnect()` once.
 
-If initialization or listen fails, the entry point reports the original error, awaits `app.stop()`, and exits with code 1. Module stop errors are logged separately so the original startup error remains visible. A process without the HTTP module needs its own disposal trigger. A query after disconnect can recreate the pool, and resolving a disposed singleton can create a new client. The [application lifecycle design](https://github.com/RougeLi/WebServiceTemplate/issues/32) tracks general non-HTTP cleanup and repeated or concurrent lifecycle calls.
+If initialization or listen fails, the entry point reports the original error, awaits `app.stop()`, and exits with code 1. Module stop errors are logged separately so the original startup error remains visible. A process without the HTTP module needs its own disposal trigger.
+
+Finish work that uses request-scoped services before sending the response and work that uses root services before calling `app.stop()`. Once Fastify disposes either container, Awilix 14 throws `AwilixResolutionError` on a new `resolve()` call. A query on a retained Prisma Client after `$disconnect()` can still recreate the pool. See the [shutdown limitations](../../../README.md#startup-and-shutdown) for details.
+
+The [application lifecycle design](https://github.com/RougeLi/WebServiceTemplate/issues/32) tracks general non-HTTP cleanup and repeated or concurrent lifecycle calls.
 
 ## Creating a Startup Module
 
